@@ -1,0 +1,23 @@
+import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { Pool } from 'pg';
+import { getRequiredEnv } from '../config/env';
+
+@Injectable()
+export class PrismaService extends PrismaClient implements OnModuleDestroy {
+  private readonly pool: Pool;
+
+  constructor() {
+    const pool = new Pool({ connectionString: getRequiredEnv('DATABASE_URL') });
+    const adapter = new PrismaPg(pool);
+
+    super({ adapter });
+
+    this.pool = pool;
+  }
+
+  async onModuleDestroy() {
+    await this.pool.end();
+  }
+}

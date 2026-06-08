@@ -1,0 +1,13 @@
+{
+  "name": "formflow",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "install:all": "npm --prefix backend ci && npm --prefix frontend ci",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "lint": "npm --prefix backend run lint --if-present && npm --prefix frontend run lint --if-present",
+    "test": "npm --prefix backend run test:cov -- --runInBand && npm --prefix frontend run test:cov",
+    "build": "npm --prefix backend run build --if-present && npm --prefix frontend run build --if-present"
+  }
+}

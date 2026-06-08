@@ -1,0 +1,18 @@
+@import "tailwindcss";
+
+:root{
+  --bg: #f6f4ef;
+  --panel: #ffffff;
+  --ink: #0b0b0f;
+  --muted: #6b6b76;
+  --lime: #c6ff3d;
+  --shadow: 0 16px 0 rgba(0,0,0,0.85);
+  --softShadow: 0 18px 50px rgba(0,0,0,0.13);
+  --radius: 28px;
+  --border: 2px solid rgba(0,0,0,0.85);
+}
+
+body{
+  background: var(--bg);
+  color: var(--ink);
+}
