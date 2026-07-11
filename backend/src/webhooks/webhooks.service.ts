@@ -248,22 +248,23 @@ export class WebhooksService {
         body,
       });
 
-      const status =
-        response.ok || response.status < 500
-          ? WebhookDeliveryStatus.SUCCESS
-          : WebhookDeliveryStatus.FAILED;
+      // Only a 2xx response is a successful delivery. 5xx responses are
+      // transient and get scheduled for retry; other non-2xx responses
+      // (e.g. 4xx) are terminal failures that should not be retried.
+      const success = response.ok;
+      const retryable = response.status >= 500;
+      const status = success
+        ? WebhookDeliveryStatus.SUCCESS
+        : WebhookDeliveryStatus.FAILED;
 
       await this.prisma.webhookDelivery.update({
         where: { id: delivery.id },
         data: {
           status,
           statusCode: response.status,
-          deliveredAt: response.ok ? new Date() : null,
-          nextRetryAt:
-            status === WebhookDeliveryStatus.FAILED
-              ? this.nextRetryAt(attempt)
-              : null,
-          lastError: response.ok ? null : `HTTP ${response.status}`,
+          deliveredAt: success ? new Date() : null,
+          nextRetryAt: !success && retryable ? this.nextRetryAt(attempt) : null,
+          lastError: success ? null : `HTTP ${response.status}`,
         },
       });
 

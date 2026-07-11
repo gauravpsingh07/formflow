@@ -110,4 +110,60 @@ describe('WebhooksService', () => {
       ],
     });
   });
+
+  it('marks 4xx responses as failed without scheduling a retry', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-04-05T15:00:00.000Z'));
+
+    prisma.webhookDelivery.findMany.mockResolvedValue([
+      {
+        id: 'delivery-1',
+        endpointId: 'endpoint-1',
+        endpoint: {
+          id: 'endpoint-1',
+          ownerId: 'user-1',
+          url: 'https://example.com/hooks/formflow',
+          secret: 'super-secret-key',
+          enabled: true,
+          events: ['RESPONSE_CREATED'],
+        },
+        eventType: 'RESPONSE_CREATED',
+        payload: {
+          responseId: 'response-1',
+        },
+        attempt: 1,
+      },
+    ]);
+    prisma.webhookDelivery.update
+      .mockResolvedValueOnce({ id: 'delivery-1' })
+      .mockResolvedValueOnce({ id: 'delivery-1' });
+
+    jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue({ ok: false, status: 404 } as Response);
+
+    const result = await service.retryDue();
+
+    expect(prisma.webhookDelivery.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: { id: 'delivery-1' },
+        data: expect.objectContaining({
+          status: WebhookDeliveryStatus.FAILED,
+          statusCode: 404,
+          lastError: 'HTTP 404',
+          deliveredAt: null,
+          nextRetryAt: null,
+        }),
+      }),
+    );
+    expect(result).toEqual({
+      retried: 1,
+      results: [
+        {
+          id: 'delivery-1',
+          status: WebhookDeliveryStatus.FAILED,
+          statusCode: 404,
+        },
+      ],
+    });
+  });
 });
