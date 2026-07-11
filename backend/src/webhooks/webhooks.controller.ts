@@ -11,12 +11,15 @@ import {
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CreateWebhookDto } from './dto/create-webhook.dto';
 import { UpdateWebhookDto } from './dto/update-webhook.dto';
 import { WebhooksService } from './webhooks.service';
 
+@ApiTags('webhooks')
+@ApiBearerAuth()
 @Controller('v1/webhooks')
 @UseGuards(JwtAuthGuard)
 export class WebhooksController {
@@ -57,6 +60,7 @@ export class WebhooksController {
   }
 }
 
+@ApiTags('internal')
 @Controller('internal/jobs/webhooks')
 export class WebhooksJobsController {
   constructor(private readonly webhooks: WebhooksService) {}

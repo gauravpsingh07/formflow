@@ -9,6 +9,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { AuthenticatedRequest } from '../../auth/authenticated-request';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
 import { FieldsService } from './fields.service';
@@ -16,6 +17,8 @@ import { CreateFieldDto } from '../dto/create-field.dto';
 import { UpdateFieldDto } from '../dto/update-field.dto';
 import { ReorderFieldsDto } from '../dto/reorder-fields.dto';
 
+@ApiTags('fields')
+@ApiBearerAuth()
 @Controller('v1/forms/:formId/fields')
 @UseGuards(JwtAuthGuard)
 export class FieldsController {

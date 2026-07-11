@@ -1,6 +1,8 @@
 import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 import { PublicService, type SubmitFormPayload } from './public.service';
 
+@ApiTags('public')
 @Controller('public')
 export class PublicController {
   constructor(private readonly publicService: PublicService) {}

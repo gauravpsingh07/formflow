@@ -1,8 +1,11 @@
 import { Controller, Get, Param, Query, Req, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { AuthenticatedRequest } from '../../auth/authenticated-request';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
 import { ResponsesService } from './responses.service';
 
+@ApiTags('responses')
+@ApiBearerAuth()
 @Controller('v1/forms/:formId/responses')
 @UseGuards(JwtAuthGuard)
 export class ResponsesController {
