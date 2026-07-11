@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
-import type { Request } from 'express';
+import type { AuthenticatedRequest } from './authenticated-request';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
@@ -21,7 +21,9 @@ export class AuthController {
 
   @UseGuards(JwtAuthGuard)
   @Get('me')
-  me(@Req() req: Request) {
-    return req.user; // { userId, email }
+  me(@Req() req: AuthenticatedRequest) {
+    // The JWT strategy stores the user id under `sub`; expose it as `userId`
+    // so it matches the shape the frontend AuthContext consumes.
+    return { userId: req.user.sub, email: req.user.email };
   }
 }
