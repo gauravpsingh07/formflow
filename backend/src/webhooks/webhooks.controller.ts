@@ -68,7 +68,9 @@ export class WebhooksJobsController {
   ) {
     const expectedSecret = process.env.INTERNAL_JOB_SECRET;
 
-    if (expectedSecret && jobSecret !== expectedSecret) {
+    // Fail closed: if the secret is not configured, reject rather than
+    // leaving this internal endpoint open to unauthenticated callers.
+    if (!expectedSecret || jobSecret !== expectedSecret) {
       throw new UnauthorizedException('Invalid job secret');
     }
 
