@@ -10,16 +10,19 @@ This monorepo combines the original frontend and backend projects into one resum
 ## Tech Stack
 
 - Frontend: React, Vite, React Router, Tailwind CSS, Vitest
-- Backend: NestJS, TypeScript, Prisma, PostgreSQL, Redis, Jest
+- Backend: NestJS, TypeScript, Prisma, PostgreSQL, Redis, BullMQ, Swagger, Jest
 - DevOps: Docker, Docker Compose, Kubernetes manifests, GitHub Actions
 
 ## Features
 
-- JWT authentication with protected workspace routes.
-- Form CRUD, field management, publish and unpublish workflows.
+- JWT authentication with refresh-token rotation and silent access-token renewal.
+- Protected workspace routes with per-route rate limiting.
+- Form CRUD, field management, form duplication, publish and unpublish workflows.
 - Public form rendering and submission by slug.
-- Response review and form analytics.
-- Webhook endpoint management, delivery logging, and retry processing.
+- Response review, CSV export, and form analytics.
+- Webhook endpoint management, delivery logging, retry processing, and an
+  optional BullMQ delivery queue/worker.
+- Interactive OpenAPI docs at `/docs`.
 - Dockerized local stack with PostgreSQL, Redis, backend, and frontend.
 - CI for backend lint/tests/build and frontend lint/tests/build.
 
@@ -61,6 +64,8 @@ Frontend: `http://localhost:5173`
 Backend: `http://localhost:3000`
 
 Backend health: `http://localhost:3000/health`
+
+Backend API docs: `http://localhost:3000/docs`
 
 ## Run Separately
 
