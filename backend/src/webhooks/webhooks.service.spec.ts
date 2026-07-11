@@ -17,6 +17,7 @@ describe('WebhooksService', () => {
       delete: jest.Mock;
     };
   };
+  let queue: { enqueue: jest.Mock; registerProcessor: jest.Mock };
 
   beforeEach(() => {
     prisma = {
@@ -33,8 +34,12 @@ describe('WebhooksService', () => {
         delete: jest.fn(),
       },
     };
+    queue = {
+      enqueue: jest.fn().mockResolvedValue(false),
+      registerProcessor: jest.fn(),
+    };
 
-    service = new WebhooksService(prisma as never);
+    service = new WebhooksService(prisma as never, queue as never);
   });
 
   afterEach(() => {
@@ -164,6 +169,35 @@ describe('WebhooksService', () => {
           statusCode: 404,
         },
       ],
+    });
+  });
+
+  it('hands events off to the queue when it is enabled', async () => {
+    queue.enqueue.mockResolvedValue(true);
+
+    await service.emitForOwner('user-1', 'RESPONSE_CREATED', { a: 1 });
+
+    expect(queue.enqueue).toHaveBeenCalledWith({
+      userId: 'user-1',
+      eventType: 'RESPONSE_CREATED',
+      payload: { a: 1 },
+    });
+    // Queued: no inline fan-out.
+    expect(prisma.webhookEndpoint.findMany).not.toHaveBeenCalled();
+  });
+
+  it('delivers inline when the queue is disabled', async () => {
+    queue.enqueue.mockResolvedValue(false);
+    prisma.webhookEndpoint.findMany.mockResolvedValue([]);
+
+    await service.emitForOwner('user-1', 'RESPONSE_CREATED', { a: 1 });
+
+    expect(prisma.webhookEndpoint.findMany).toHaveBeenCalledWith({
+      where: {
+        ownerId: 'user-1',
+        enabled: true,
+        events: { has: 'RESPONSE_CREATED' },
+      },
     });
   });
 });

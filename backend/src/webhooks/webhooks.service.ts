@@ -2,6 +2,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  OnModuleInit,
 } from '@nestjs/common';
 import {
   Prisma,
@@ -12,6 +13,7 @@ import { createHmac } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateWebhookDto } from './dto/create-webhook.dto';
 import { UpdateWebhookDto } from './dto/update-webhook.dto';
+import { WebhookQueueService } from './webhook-queue.service';
 
 const INTERNAL_TO_EXTERNAL_EVENT: Record<WebhookEventType, string> = {
   RESPONSE_CREATED: 'response.created',
@@ -26,8 +28,18 @@ const EXTERNAL_TO_INTERNAL_EVENT: Record<string, WebhookEventType> = {
 };
 
 @Injectable()
-export class WebhooksService {
-  constructor(private readonly prisma: PrismaService) {}
+export class WebhooksService implements OnModuleInit {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly queue: WebhookQueueService,
+  ) {}
+
+  onModuleInit() {
+    // Register the fan-out handler so queued jobs are delivered by the worker.
+    this.queue.registerProcessor((data) =>
+      this.fanOut(data.userId, data.eventType, data.payload),
+    );
+  }
 
   async create(userId: string, dto: CreateWebhookDto) {
     const endpoint = await this.prisma.webhookEndpoint.create({
@@ -159,6 +171,19 @@ export class WebhooksService {
   }
 
   async emitForOwner(
+    userId: string,
+    eventType: WebhookEventType,
+    payload: Prisma.InputJsonObject,
+  ) {
+    // When the queue is enabled the job is handed off to the worker;
+    // otherwise fall back to delivering inline.
+    const queued = await this.queue.enqueue({ userId, eventType, payload });
+    if (queued) return;
+
+    await this.fanOut(userId, eventType, payload);
+  }
+
+  private async fanOut(
     userId: string,
     eventType: WebhookEventType,
     payload: Prisma.InputJsonObject,

@@ -7,3 +7,4 @@ data:
   PORT: "3000"
   NODE_ENV: "production"
   CORS_ORIGIN: "http://localhost:5173"
+  WEBHOOK_QUEUE_ENABLED: "false"
