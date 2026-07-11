@@ -85,6 +85,68 @@ export class ResponsesService {
     };
   }
 
+  async exportCsv(params: { formId: string; userId: string }) {
+    const { formId, userId } = params;
+
+    await this.assertOwner(formId, userId);
+
+    const fields = await this.prisma.formField.findMany({
+      where: { formId },
+      orderBy: { order: 'asc' },
+      select: { id: true, label: true },
+    });
+
+    const responses = await this.prisma.formResponse.findMany({
+      where: { formId },
+      orderBy: { createdAt: 'asc' },
+      select: {
+        id: true,
+        createdAt: true,
+        durationMs: true,
+        answers: { select: { fieldId: true, value: true } },
+      },
+    });
+
+    const header = [
+      'Response ID',
+      'Submitted At',
+      'Duration (ms)',
+      ...fields.map((field) => field.label),
+    ];
+
+    const rows = responses.map((response) => {
+      const valueByField = new Map(
+        response.answers.map((answer) => [answer.fieldId, answer.value ?? '']),
+      );
+
+      return [
+        response.id,
+        response.createdAt.toISOString(),
+        response.durationMs?.toString() ?? '',
+        ...fields.map((field) => valueByField.get(field.id) ?? ''),
+      ];
+    });
+
+    return this.toCsv([header, ...rows]);
+  }
+
+  private toCsv(rows: string[][]) {
+    return (
+      rows
+        .map((row) => row.map((cell) => this.escapeCsvCell(cell)).join(','))
+        .join('\r\n') + '\r\n'
+    );
+  }
+
+  private escapeCsvCell(value: string) {
+    // Neutralize spreadsheet formula injection (=, +, -, @, tab/CR leads).
+    const guarded = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+    if (/["\r\n,]/.test(guarded)) {
+      return `"${guarded.replace(/"/g, '""')}"`;
+    }
+    return guarded;
+  }
+
   async getResponseDetail(params: {
     formId: string;
     responseId: string;

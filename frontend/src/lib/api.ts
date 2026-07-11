@@ -42,6 +42,37 @@ export async function apiFetch<T = any>(
   return data as T;
 }
 
+export async function apiDownload(path: string, filename: string) {
+  const token = getAccessToken();
+
+  const res = await fetch(`${BASE_URL}${path}`, {
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    let message = `Request failed (${res.status})`;
+    try {
+      message = JSON.parse(text)?.message || message;
+    } catch {
+      // response was not JSON; keep the generic message
+    }
+    throw new Error(message);
+  }
+
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
 export function publicFetch<T = any>(
   path: string,
   init: RequestInit = {}

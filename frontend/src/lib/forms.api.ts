@@ -1,4 +1,4 @@
-import { apiFetch } from "./api";
+import { apiFetch, apiDownload } from "./api";
 
 export type Form = {
   id: string;
@@ -216,6 +216,13 @@ export function listResponses(
 
 export function getResponseDetail(formId: string, responseId: string) {
   return apiFetch<FormResponseDetail>(`/v1/forms/${formId}/responses/${responseId}`);
+}
+
+export function exportResponsesCsv(formId: string) {
+  return apiDownload(
+    `/v1/forms/${formId}/responses/export`,
+    `form-${formId}-responses.csv`
+  );
 }
 
 export function getFormAnalytics(formId: string, days = 14) {

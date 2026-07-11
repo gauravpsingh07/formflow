@@ -5,6 +5,7 @@ import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import Input from "../components/ui/Input";
 import {
+  exportResponsesCsv,
   getResponseDetail,
   listResponses,
 } from "../lib/forms.api";
@@ -38,6 +39,7 @@ export default function FormResponsesPage() {
   const [detailCache, setDetailCache] = useState({});
   const [loading, setLoading] = useState(true);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState(null);
 
   const load = useCallback(async () => {
@@ -85,6 +87,19 @@ export default function FormResponsesPage() {
     }
   }
 
+  async function handleExport() {
+    if (!formId) return;
+    setExporting(true);
+    setError(null);
+    try {
+      await exportResponsesCsv(formId);
+    } catch (err) {
+      setError(err?.message || "Failed to export responses");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   const totalPages = useMemo(() => {
     if (!data?.total || !data?.limit) return 1;
     return Math.max(Math.ceil(data.total / data.limit), 1);
@@ -101,6 +116,13 @@ export default function FormResponsesPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <Button
+            variant="primary"
+            onClick={handleExport}
+            disabled={exporting || !data?.total}
+          >
+            {exporting ? "Exporting..." : "Export CSV"}
+          </Button>
           <Link to={`/forms/${formId}`}>
             <Button variant="secondary">Back to builder</Button>
           </Link>
