@@ -31,6 +31,8 @@ services:
       REDIS_URL: redis://redis:6379
       JWT_ACCESS_SECRET: local-dev-jwt-secret-change-me
       JWT_ACCESS_TTL_SECONDS: "900"
+      JWT_REFRESH_SECRET: local-dev-refresh-secret-change-me
+      JWT_REFRESH_TTL_SECONDS: "2592000"
       INTERNAL_JOB_SECRET: local-dev-job-secret-change-me
     ports:
       - "3000:3000"

@@ -4,6 +4,7 @@ const BASE_URL =
   "http://localhost:3000";
 
 const TOKEN_KEY = "token";
+const REFRESH_TOKEN_KEY = "refreshToken";
 
 export function getAccessToken() {
   return localStorage.getItem(TOKEN_KEY);
@@ -17,9 +18,57 @@ export function clearAccessToken() {
   localStorage.removeItem(TOKEN_KEY);
 }
 
+export function getRefreshToken() {
+  return localStorage.getItem(REFRESH_TOKEN_KEY);
+}
+
+export function setRefreshToken(token: string) {
+  localStorage.setItem(REFRESH_TOKEN_KEY, token);
+}
+
+export function clearRefreshToken() {
+  localStorage.removeItem(REFRESH_TOKEN_KEY);
+}
+
+// Dedupe concurrent refreshes so a burst of 401s triggers a single call.
+let refreshPromise: Promise<boolean> | null = null;
+
+async function tryRefresh(): Promise<boolean> {
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) return false;
+
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      try {
+        const res = await fetch(`${BASE_URL}/v1/auth/refresh`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refreshToken }),
+        });
+        if (!res.ok) {
+          clearAccessToken();
+          clearRefreshToken();
+          return false;
+        }
+        const data = await res.json();
+        if (data?.accessToken) setAccessToken(data.accessToken);
+        if (data?.refreshToken) setRefreshToken(data.refreshToken);
+        return Boolean(data?.accessToken);
+      } catch {
+        return false;
+      }
+    })().finally(() => {
+      refreshPromise = null;
+    });
+  }
+
+  return refreshPromise;
+}
+
 export async function apiFetch<T = any>(
   path: string,
-  init: RequestInit = {}
+  init: RequestInit = {},
+  allowRefresh = true
 ): Promise<T> {
   const token = getAccessToken();
 
@@ -31,6 +80,14 @@ export async function apiFetch<T = any>(
       ...(init.headers || {}),
     },
   });
+
+  // Transparently refresh an expired access token once, then retry.
+  if (res.status === 401 && allowRefresh && getRefreshToken()) {
+    const refreshed = await tryRefresh();
+    if (refreshed) {
+      return apiFetch<T>(path, init, false);
+    }
+  }
 
   const text = await res.text();
   const data = text ? JSON.parse(text) : null;

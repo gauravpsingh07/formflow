@@ -1,4 +1,15 @@
-import { apiFetch, setAccessToken, clearAccessToken } from "../../lib/api";
+import {
+  apiFetch,
+  setAccessToken,
+  clearAccessToken,
+  setRefreshToken,
+  clearRefreshToken,
+} from "../../lib/api";
+
+function storeTokens(res) {
+  if (res?.accessToken) setAccessToken(res.accessToken);
+  if (res?.refreshToken) setRefreshToken(res.refreshToken);
+}
 
 export async function register(email, password) {
   const res = await apiFetch("/v1/auth/register", {
@@ -6,7 +17,7 @@ export async function register(email, password) {
     body: JSON.stringify({ email, password }),
   });
 
-  setAccessToken(res.accessToken);
+  storeTokens(res);
   return res;
 }
 
@@ -16,7 +27,7 @@ export async function login(email, password) {
     body: JSON.stringify({ email, password }),
   });
 
-  setAccessToken(res.accessToken);
+  storeTokens(res);
   return res;
 }
 
@@ -26,4 +37,5 @@ export async function me() {
 
 export function logout() {
   clearAccessToken();
+  clearRefreshToken();
 }

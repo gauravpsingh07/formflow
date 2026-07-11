@@ -15,6 +15,7 @@ describe('AuthService', () => {
   };
   let jwt: {
     sign: jest.Mock;
+    verify: jest.Mock;
   };
 
   beforeEach(async () => {
@@ -26,6 +27,7 @@ describe('AuthService', () => {
     };
     jwt = {
       sign: jest.fn(),
+      verify: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -77,6 +79,7 @@ describe('AuthService', () => {
         createdAt: new Date('2026-04-05T00:00:00.000Z'),
       },
       accessToken: 'signed-token',
+      refreshToken: 'signed-token',
     });
   });
 
@@ -121,6 +124,38 @@ describe('AuthService', () => {
         email: 'owner@example.com',
       },
       accessToken: 'signed-token',
+      refreshToken: 'signed-token',
     });
+  });
+
+  it('issues new tokens from a valid refresh token', async () => {
+    jwt.verify.mockReturnValue({ sub: 'user-1', email: 'owner@example.com' });
+    prisma.user.findUnique.mockResolvedValue({
+      id: 'user-1',
+      email: 'owner@example.com',
+    });
+    jwt.sign.mockReturnValue('new-token');
+
+    const result = await service.refresh('some-refresh-token');
+
+    expect(jwt.verify).toHaveBeenCalledWith(
+      'some-refresh-token',
+      expect.objectContaining({ secret: expect.any(String) }),
+    );
+    expect(result).toEqual({
+      user: { id: 'user-1', email: 'owner@example.com' },
+      accessToken: 'new-token',
+      refreshToken: 'new-token',
+    });
+  });
+
+  it('rejects an invalid refresh token', async () => {
+    jwt.verify.mockImplementation(() => {
+      throw new Error('invalid');
+    });
+
+    await expect(service.refresh('bad-token')).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
   });
 });
