@@ -13,6 +13,7 @@ describe('FormsService', () => {
     };
     formField: {
       count: jest.Mock;
+      findFirst: jest.Mock;
     };
   };
   let webhooks: {
@@ -30,6 +31,7 @@ describe('FormsService', () => {
       },
       formField: {
         count: jest.fn(),
+        findFirst: jest.fn(),
       },
     };
 
@@ -77,6 +79,54 @@ describe('FormsService', () => {
       }),
     );
     expect(result.slug).toMatch(/^summer-internship-application-/);
+  });
+
+  it('clones a form and its fields as a new draft', async () => {
+    prisma.form.findUnique.mockResolvedValue({
+      ownerId: 'user-1',
+      title: 'Candidate Survey',
+      description: 'Tell us about you',
+      fields: [
+        {
+          type: 'TEXT',
+          label: 'Name',
+          required: true,
+          order: 0,
+          placeholder: null,
+          options: null,
+        },
+        {
+          type: 'SELECT',
+          label: 'Role',
+          required: false,
+          order: 1,
+          placeholder: null,
+          options: ['Eng', 'Design'],
+        },
+      ],
+    });
+    prisma.form.findFirst.mockResolvedValue(null); // unique slug lookup
+    prisma.form.create.mockResolvedValue({
+      id: 'form-2',
+      title: 'Candidate Survey (copy)',
+      slug: 'candidate-survey-copy-xyz789',
+      status: 'DRAFT',
+      _count: { fields: 2, responses: 0 },
+    });
+
+    const result = await service.clone('user-1', 'form-1');
+
+    const createArg = prisma.form.create.mock.calls[0][0];
+    expect(createArg.data.title).toBe('Candidate Survey (copy)');
+    expect(createArg.data.ownerId).toBe('user-1');
+    expect(createArg.data.status).toBeUndefined(); // defaults to DRAFT
+    expect(createArg.data.fields.create).toHaveLength(2);
+    expect(createArg.data.fields.create[1]).toMatchObject({
+      type: 'SELECT',
+      label: 'Role',
+      options: ['Eng', 'Design'],
+    });
+    expect(result.id).toBe('form-2');
   });
 
   it('rejects publishing a form with no fields', async () => {

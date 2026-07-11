@@ -43,6 +43,65 @@ export class FormsService {
     });
   }
 
+  async clone(userId: string, formId: string) {
+    const source = await this.prisma.form.findUnique({
+      where: { id: formId },
+      select: {
+        ownerId: true,
+        title: true,
+        description: true,
+        fields: {
+          orderBy: { order: 'asc' },
+          select: {
+            type: true,
+            label: true,
+            required: true,
+            order: true,
+            placeholder: true,
+            options: true,
+          },
+        },
+      },
+    });
+
+    if (!source) throw new NotFoundException('Form not found');
+    if (source.ownerId !== userId)
+      throw new ForbiddenException('Not your form');
+
+    const title = `${source.title} (copy)`;
+    const slug = await this.generateUniqueSlug(
+      userId,
+      slugify(title) || 'untitled-form',
+    );
+
+    // Copies the form structure (fields) as a fresh DRAFT; responses are
+    // intentionally not carried over to the clone.
+    return this.prisma.form.create({
+      data: {
+        ownerId: userId,
+        title,
+        description: source.description,
+        slug,
+        fields: source.fields.length
+          ? {
+              create: source.fields.map((field) => ({
+                type: field.type,
+                label: field.label,
+                required: field.required,
+                order: field.order,
+                placeholder: field.placeholder,
+                options:
+                  field.options === null
+                    ? Prisma.JsonNull
+                    : (field.options as Prisma.InputJsonValue),
+              })),
+            }
+          : undefined,
+      },
+      select: this.formSelect(),
+    });
+  }
+
   async list(userId: string) {
     return this.prisma.form.findMany({
       where: { ownerId: userId },

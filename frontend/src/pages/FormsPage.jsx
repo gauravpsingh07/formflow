@@ -1,6 +1,6 @@
 // src/pages/FormsPage.jsx
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createForm, listForms, deleteForm } from "../lib/forms.api";
+import { createForm, listForms, deleteForm, cloneForm } from "../lib/forms.api";
 import { useNavigate } from "react-router-dom";
 
 import Card from "../components/ui/Card";
@@ -25,6 +25,7 @@ export default function FormsPage() {
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
+  const [cloningId, setCloningId] = useState(null);
 
   const newFormRef = useRef(null);
   const titleInputRef = useRef(null);
@@ -83,6 +84,19 @@ export default function FormsPage() {
     setDescription("");
     setQuery("");
     titleInputRef.current?.focus();
+  }
+
+  async function onDuplicate(formId) {
+    setErr(null);
+    setCloningId(formId);
+    try {
+      const copy = await cloneForm(formId);
+      setForms((prev) => [copy, ...prev]);
+    } catch (e) {
+      setErr(e?.message || String(e));
+    } finally {
+      setCloningId(null);
+    }
   }
 
   async function onDelete(formId) {
@@ -277,6 +291,19 @@ export default function FormsPage() {
 
                   <div className="flex items-center gap-2">
                     <StatusBadge status={f.status} />
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDuplicate(f.id);
+                      }}
+                      disabled={cloningId === f.id}
+                      className="h-9 rounded-xl border border-black bg-white px-2 text-xs font-semibold hover:bg-black hover:text-white transition disabled:opacity-60"
+                      title="Duplicate form"
+                    >
+                      {cloningId === f.id ? "…" : "Duplicate"}
+                    </button>
 
                     <button
                       type="button"

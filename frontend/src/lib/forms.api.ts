@@ -125,6 +125,12 @@ export function deleteForm(formId: string) {
   });
 }
 
+export function cloneForm(formId: string) {
+  return apiFetch<Form>(`/v1/forms/${formId}/clone`, {
+    method: "POST",
+  });
+}
+
 export function publishForm(formId: string) {
   return apiFetch<Form>(`/v1/forms/${formId}/publish`, {
     method: "POST",

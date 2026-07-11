@@ -52,6 +52,11 @@ export class FormsController {
     return this.formsService.deleteOne(req.user.sub, id);
   }
 
+  @Post(':id/clone')
+  clone(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+    return this.formsService.clone(req.user.sub, id);
+  }
+
   @Post(':id/publish')
   publish(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
     return this.formsService.publish(req.user.sub, id);
