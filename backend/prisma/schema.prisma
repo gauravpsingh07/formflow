@@ -63,7 +63,7 @@ model Form {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([ownerId, slug])
+  @@unique([slug])
   @@index([ownerId])
 }
 
@@ -107,8 +107,15 @@ model FormAnswer {
   responseId String
   response   FormResponse @relation(fields: [responseId], references: [id], onDelete: Cascade)
 
-  fieldId String
-  field   FormField @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  fieldId String?
+  field   FormField? @relation(fields: [fieldId], references: [id], onDelete: SetNull)
+
+  fieldIdSnapshot       String
+  fieldLabelSnapshot    String
+  fieldTypeSnapshot     FieldType
+  fieldOptionsSnapshot  Json?
+  fieldOrderSnapshot    Int
+  fieldRequiredSnapshot Boolean
 
   value String?
 
@@ -133,19 +140,19 @@ model WebhookEndpoint {
 }
 
 model WebhookDelivery {
-  id         String                @id @default(cuid())
-  endpointId String
-  endpoint   WebhookEndpoint       @relation(fields: [endpointId], references: [id], onDelete: Cascade)
-  eventType  WebhookEventType
-  payload    Json
-  attempt    Int                   @default(1)
-  status     WebhookDeliveryStatus @default(PENDING)
-  statusCode Int?
-  lastError  String?
+  id          String                @id @default(cuid())
+  endpointId  String
+  endpoint    WebhookEndpoint       @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+  eventType   WebhookEventType
+  payload     Json
+  attempt     Int                   @default(1)
+  status      WebhookDeliveryStatus @default(PENDING)
+  statusCode  Int?
+  lastError   String?
   nextRetryAt DateTime?
   deliveredAt DateTime?
-  createdAt  DateTime              @default(now())
-  updatedAt  DateTime              @updatedAt
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
 
   @@index([endpointId, createdAt])
   @@index([status, nextRetryAt])

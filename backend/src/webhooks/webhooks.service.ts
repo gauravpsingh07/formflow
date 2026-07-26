@@ -345,7 +345,7 @@ export class WebhooksService implements OnModuleInit {
       events: endpoint.events.map((event) => INTERNAL_TO_EXTERNAL_EVENT[event]),
       createdAt: endpoint.createdAt,
       updatedAt: endpoint.updatedAt,
-      secretPreview: `••••${endpoint.secret.slice(-4)}`,
+      secretPreview: `****${endpoint.secret.slice(-4)}`,
     };
   }
 }

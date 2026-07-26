@@ -93,7 +93,7 @@ export class ResponsesService {
     const fields = await this.prisma.formField.findMany({
       where: { formId },
       orderBy: { order: 'asc' },
-      select: { id: true, label: true },
+      select: { id: true, label: true, order: true },
     });
 
     const responses = await this.prisma.formResponse.findMany({
@@ -103,27 +103,63 @@ export class ResponsesService {
         id: true,
         createdAt: true,
         durationMs: true,
-        answers: { select: { fieldId: true, value: true } },
+        answers: {
+          select: {
+            fieldIdSnapshot: true,
+            fieldLabelSnapshot: true,
+            fieldOrderSnapshot: true,
+            value: true,
+          },
+        },
       },
     });
+
+    const currentFieldIds = new Set(fields.map((field) => field.id));
+    const historicalFields = new Map<
+      string,
+      { id: string; label: string; order: number }
+    >();
+
+    for (const response of responses) {
+      for (const answer of response.answers) {
+        if (currentFieldIds.has(answer.fieldIdSnapshot)) continue;
+
+        const existing = historicalFields.get(answer.fieldIdSnapshot);
+        if (!existing || answer.fieldOrderSnapshot < existing.order) {
+          historicalFields.set(answer.fieldIdSnapshot, {
+            id: answer.fieldIdSnapshot,
+            label: answer.fieldLabelSnapshot,
+            order: answer.fieldOrderSnapshot,
+          });
+        }
+      }
+    }
+
+    const exportFields = [...fields, ...historicalFields.values()].sort(
+      (left, right) =>
+        left.order - right.order || left.id.localeCompare(right.id),
+    );
 
     const header = [
       'Response ID',
       'Submitted At',
       'Duration (ms)',
-      ...fields.map((field) => field.label),
+      ...exportFields.map((field) => field.label),
     ];
 
     const rows = responses.map((response) => {
       const valueByField = new Map(
-        response.answers.map((answer) => [answer.fieldId, answer.value ?? '']),
+        response.answers.map((answer) => [
+          answer.fieldIdSnapshot,
+          answer.value ?? '',
+        ]),
       );
 
       return [
         response.id,
         response.createdAt.toISOString(),
         response.durationMs?.toString() ?? '',
-        ...fields.map((field) => valueByField.get(field.id) ?? ''),
+        ...exportFields.map((field) => valueByField.get(field.id) ?? ''),
       ];
     });
 
@@ -168,17 +204,13 @@ export class ResponsesService {
           select: {
             id: true,
             fieldId: true,
+            fieldIdSnapshot: true,
+            fieldLabelSnapshot: true,
+            fieldTypeSnapshot: true,
+            fieldOptionsSnapshot: true,
+            fieldOrderSnapshot: true,
+            fieldRequiredSnapshot: true,
             value: true,
-            // ✅ include field info for label/type/order, but it can be null
-            field: {
-              select: {
-                id: true,
-                label: true,
-                type: true,
-                required: true,
-                order: true,
-              },
-            },
           },
         },
       },
@@ -186,11 +218,9 @@ export class ResponsesService {
 
     if (!response) throw new NotFoundException('Response not found');
 
-    // ✅ sort answers by field.order when field exists; otherwise push to bottom
+    // Preserve the field ordering as it was when this response was submitted.
     const answers = [...response.answers].sort((a, b) => {
-      const ao = a.field?.order ?? 999999;
-      const bo = b.field?.order ?? 999999;
-      return ao - bo;
+      return a.fieldOrderSnapshot - b.fieldOrderSnapshot;
     });
 
     return {
@@ -200,9 +230,16 @@ export class ResponsesService {
       durationMs: response.durationMs,
       answers: answers.map((a) => ({
         id: a.id,
-        fieldId: a.fieldId,
+        fieldId: a.fieldIdSnapshot,
         value: a.value,
-        field: a.field ?? null,
+        field: {
+          id: a.fieldIdSnapshot,
+          label: a.fieldLabelSnapshot,
+          type: a.fieldTypeSnapshot,
+          options: a.fieldOptionsSnapshot,
+          required: a.fieldRequiredSnapshot,
+          order: a.fieldOrderSnapshot,
+        },
       })),
     };
   }

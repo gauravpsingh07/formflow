@@ -78,7 +78,42 @@ describe('FormsService', () => {
         }),
       }),
     );
+    expect(prisma.form.findFirst).toHaveBeenCalledWith({
+      where: {
+        slug: expect.stringMatching(/^summer-internship-application-/),
+      },
+      select: { id: true },
+    });
     expect(result.slug).toMatch(/^summer-internship-application-/);
+  });
+
+  it('checks generated slugs globally rather than within one owner', async () => {
+    jest
+      .spyOn(Math, 'random')
+      .mockReturnValueOnce(0.123456789)
+      .mockReturnValueOnce(0.987654321);
+    prisma.form.findFirst
+      .mockResolvedValueOnce({ id: 'another-owner-form' })
+      .mockResolvedValueOnce(null);
+    prisma.form.create.mockImplementation(({ data }) =>
+      Promise.resolve({
+        ...data,
+        id: 'form-1',
+        status: 'DRAFT',
+        publishedAt: null,
+        createdAt: new Date('2026-04-05T00:00:00.000Z'),
+        updatedAt: new Date('2026-04-05T00:00:00.000Z'),
+        _count: { fields: 0, responses: 0 },
+      }),
+    );
+
+    await service.create('user-1', { title: 'Shared title' });
+
+    expect(prisma.form.findFirst).toHaveBeenCalledTimes(2);
+    for (const [query] of prisma.form.findFirst.mock.calls) {
+      expect(query.where).toEqual({ slug: expect.any(String) });
+      expect(query.where).not.toHaveProperty('ownerId');
+    }
   });
 
   it('clones a form and its fields as a new draft', async () => {

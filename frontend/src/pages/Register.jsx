@@ -93,7 +93,11 @@ export default function Register() {
               </label>
 
               {err && (
-                <div className="rounded-2xl border-2 border-[#111] bg-[#FFD6D6] px-4 py-3 text-sm">
+                <div
+                  className="rounded-2xl border-2 border-[#111] bg-[#FFD6D6] px-4 py-3 text-sm"
+                  role="alert"
+                  aria-atomic="true"
+                >
                   {err}
                 </div>
               )}

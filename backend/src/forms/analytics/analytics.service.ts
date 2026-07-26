@@ -55,6 +55,7 @@ export class AnalyticsService {
         answers: {
           select: {
             fieldId: true,
+            fieldIdSnapshot: true,
             value: true,
           },
         },
@@ -63,6 +64,7 @@ export class AnalyticsService {
 
     const submissionsOverTime = this.buildSeries(responses, start, safeDays);
     const fieldIds = new Set(form.fields.map((field) => field.id));
+    const fieldsById = new Map(form.fields.map((field) => [field.id, field]));
     const requiredFieldIds = new Set(
       form.fields.filter((field) => field.required).map((field) => field.id),
     );
@@ -79,13 +81,18 @@ export class AnalyticsService {
 
       for (const response of responses) {
         const answer = response.answers.find(
-          (item) => item.fieldId === field.id,
+          (item) => (item.fieldId ?? item.fieldIdSnapshot) === field.id,
         );
-        const normalized = this.normalizeAnswerValue(answer?.value);
-        if (!normalized) continue;
+        const normalizedValues = this.normalizeAnswerValues(
+          answer?.value,
+          field.type,
+        );
+        if (!normalizedValues.length) continue;
 
         responseCount += 1;
-        values.set(normalized, (values.get(normalized) ?? 0) + 1);
+        for (const normalized of normalizedValues) {
+          values.set(normalized, (values.get(normalized) ?? 0) + 1);
+        }
       }
 
       return {
@@ -105,12 +112,17 @@ export class AnalyticsService {
     });
 
     for (const response of responses) {
-      const answeredFieldIds = new Set(
-        response.answers
-          .filter((answer) => this.normalizeAnswerValue(answer.value))
-          .map((answer) => answer.fieldId)
-          .filter((fieldId) => fieldIds.has(fieldId)),
-      );
+      const answeredFieldIds = new Set<string>();
+      for (const answer of response.answers) {
+        const fieldId = answer.fieldId ?? answer.fieldIdSnapshot;
+        const field = fieldsById.get(fieldId);
+        if (
+          field &&
+          this.normalizeAnswerValues(answer.value, field.type).length > 0
+        ) {
+          answeredFieldIds.add(fieldId);
+        }
+      }
 
       const answeredRequiredCount = requiredFieldIds.size
         ? [...requiredFieldIds].filter((fieldId) =>
@@ -189,10 +201,29 @@ export class AnalyticsService {
     return date.toISOString().slice(0, 10);
   }
 
-  private normalizeAnswerValue(value: string | null | undefined) {
-    if (value === null || value === undefined) return '';
+  private normalizeAnswerValues(
+    value: string | null | undefined,
+    fieldType: string,
+  ) {
+    if (value === null || value === undefined) return [];
 
     const normalized = String(value).trim();
-    return normalized.length ? normalized : '';
+    if (!normalized.length) return [];
+
+    if (fieldType === 'CHECKBOX') {
+      try {
+        const parsed: unknown = JSON.parse(normalized);
+        if (Array.isArray(parsed)) {
+          return parsed
+            .filter((item): item is string => typeof item === 'string')
+            .map((item) => item.trim())
+            .filter(Boolean);
+        }
+      } catch {
+        // Historical pre-JSON checkbox values remain visible as one value.
+      }
+    }
+
+    return [normalized];
   }
 }

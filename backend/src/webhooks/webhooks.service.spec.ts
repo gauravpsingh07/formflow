@@ -200,4 +200,34 @@ describe('WebhooksService', () => {
       },
     });
   });
+
+  it('returns an ASCII-safe preview without exposing the webhook secret', async () => {
+    const endpoint = {
+      id: 'endpoint-1',
+      ownerId: 'user-1',
+      url: 'https://example.com/hooks/formflow',
+      secret: 'super-secret-key',
+      enabled: true,
+      events: ['RESPONSE_CREATED'],
+      createdAt: new Date('2026-04-05T10:00:00.000Z'),
+      updatedAt: new Date('2026-04-05T10:00:00.000Z'),
+    };
+    prisma.webhookEndpoint.create.mockResolvedValue(endpoint);
+
+    const result = await service.create('user-1', {
+      url: endpoint.url,
+      secret: endpoint.secret,
+      enabled: true,
+      events: ['response.created'],
+    });
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        id: 'endpoint-1',
+        secretPreview: '****-key',
+      }),
+    );
+    expect(result).not.toHaveProperty('secret');
+    expect(JSON.stringify(result)).not.toContain(endpoint.secret);
+  });
 });

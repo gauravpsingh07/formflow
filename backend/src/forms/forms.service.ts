@@ -28,7 +28,6 @@ export class FormsService {
 
   async create(userId: string, dto: CreateFormDto) {
     const slug = await this.generateUniqueSlug(
-      userId,
       slugify(dto.title) || 'untitled-form',
     );
 
@@ -70,7 +69,6 @@ export class FormsService {
 
     const title = `${source.title} (copy)`;
     const slug = await this.generateUniqueSlug(
-      userId,
       slugify(title) || 'untitled-form',
     );
 
@@ -253,11 +251,11 @@ export class FormsService {
     } satisfies Prisma.FormSelect;
   }
 
-  private async generateUniqueSlug(userId: string, base: string) {
+  private async generateUniqueSlug(base: string) {
     for (let attempt = 0; attempt < 8; attempt += 1) {
       const candidate = `${base}-${Math.random().toString(36).slice(2, 8)}`;
       const exists = await this.prisma.form.findFirst({
-        where: { ownerId: userId, slug: candidate },
+        where: { slug: candidate },
         select: { id: true },
       });
 

@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { FieldType, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { WebhooksService } from '../webhooks/webhooks.service';
 
@@ -54,7 +55,11 @@ export class PublicService {
 
   async submitBySlug(slug: string, body: SubmitFormPayload) {
     const answersObj = body?.answers;
-    if (!answersObj || typeof answersObj !== 'object') {
+    if (
+      !answersObj ||
+      typeof answersObj !== 'object' ||
+      Array.isArray(answersObj)
+    ) {
       throw new BadRequestException(
         'Invalid payload: expected { answers: { [fieldId]: value } }',
       );
@@ -73,6 +78,7 @@ export class PublicService {
             required: true,
             type: true,
             options: true,
+            order: true,
           },
         },
       },
@@ -84,8 +90,9 @@ export class PublicService {
       const v = answersObj[f.id];
       const empty = this.isEmpty(v);
       if (!f.required && empty) continue;
-      if (empty)
-        throw new BadRequestException(`Missing required field: ${f.id}`);
+      if (empty) {
+        throw new BadRequestException(`Missing required field: ${f.label}`);
+      }
 
       this.validateFieldValue(f, v);
     }
@@ -101,15 +108,29 @@ export class PublicService {
         select: { id: true, createdAt: true },
       });
 
-      const allowedFieldIds = new Set(form.fields.map((f) => f.id));
+      const fieldsById = new Map(form.fields.map((field) => [field.id, field]));
 
       const answers = Object.entries(answersObj)
-        .filter(([fieldId]) => allowedFieldIds.has(fieldId))
-        .map(([fieldId, value]) => ({
-          responseId: response.id,
-          fieldId,
-          value: value === undefined || value === null ? null : String(value),
-        }));
+        .filter(([fieldId]) => fieldsById.has(fieldId))
+        .map(([fieldId, value]) => {
+          const field = fieldsById.get(fieldId)!;
+
+          return {
+            responseId: response.id,
+            fieldId,
+            fieldIdSnapshot: field.id,
+            fieldLabelSnapshot: field.label,
+            fieldTypeSnapshot: field.type,
+            fieldOrderSnapshot: field.order,
+            fieldRequiredSnapshot: field.required,
+            ...(field.options === null
+              ? {}
+              : {
+                  fieldOptionsSnapshot: field.options as Prisma.InputJsonValue,
+                }),
+            value: this.serializeFieldValue(field, value),
+          };
+        });
 
       if (answers.length) {
         await tx.formAnswer.createMany({ data: answers });
@@ -150,7 +171,7 @@ export class PublicService {
   }
 
   private validateFieldValue(
-    field: { type: string; label: string; options?: unknown },
+    field: { type: FieldType; label: string; options?: unknown },
     value: unknown,
   ) {
     if (this.isEmpty(value)) return;
@@ -169,12 +190,76 @@ export class PublicService {
     }
 
     if (field.type === 'SELECT' || field.type === 'RADIO') {
-      const options = Array.isArray(field.options) ? field.options : [];
+      const options = this.getStringOptions(field.options);
       if (options.length && !options.includes(String(value))) {
         throw new BadRequestException(
           `Field "${field.label}" has an invalid option`,
         );
       }
     }
+
+    if (field.type === 'DATE') {
+      const dateValue = typeof value === 'string' ? value : '';
+      const parsed = new Date(`${dateValue}T00:00:00.000Z`);
+      const isValidDate =
+        /^\d{4}-\d{2}-\d{2}$/.test(dateValue) &&
+        !Number.isNaN(parsed.getTime()) &&
+        parsed.toISOString().slice(0, 10) === dateValue;
+
+      if (!isValidDate) {
+        throw new BadRequestException(
+          `Field ${field.label} must be a valid date in YYYY-MM-DD format`,
+        );
+      }
+    }
+
+    if (field.type === 'CHECKBOX') {
+      if (
+        !Array.isArray(value) ||
+        value.some((option) => typeof option !== 'string')
+      ) {
+        throw new BadRequestException(
+          `Field ${field.label} must be an array of checkbox options`,
+        );
+      }
+
+      const configuredOptions = this.getStringOptions(field.options);
+      const selectedOptions = value as string[];
+      const invalidOption = selectedOptions.find(
+        (option) => !configuredOptions.includes(option),
+      );
+      if (invalidOption !== undefined) {
+        throw new BadRequestException(
+          `Field ${field.label} contains an invalid checkbox option: ${invalidOption}`,
+        );
+      }
+    }
+  }
+
+  private serializeFieldValue(
+    field: { type: FieldType; options?: unknown },
+    value: unknown,
+  ) {
+    if (value === undefined || value === null) return null;
+
+    if (field.type === 'CHECKBOX') {
+      const selectedOptions = new Set(value as string[]);
+      const canonicalOptions = [
+        ...new Set(
+          this.getStringOptions(field.options).filter((option) =>
+            selectedOptions.has(option),
+          ),
+        ),
+      ];
+      return JSON.stringify(canonicalOptions);
+    }
+
+    return String(value);
+  }
+
+  private getStringOptions(options: unknown) {
+    return Array.isArray(options)
+      ? options.filter((option): option is string => typeof option === 'string')
+      : [];
   }
 }
