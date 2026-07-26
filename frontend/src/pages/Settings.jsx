@@ -130,7 +130,11 @@ export default function Settings() {
       </div>
 
       {error ? (
-        <Card className="p-4 border-[2px] border-black bg-[#fff1f1]">
+        <Card
+          className="p-4 border-[2px] border-black bg-[#fff1f1]"
+          role="alert"
+          aria-atomic="true"
+        >
           <div className="font-bold">Something went wrong</div>
           <div className="mt-1 text-sm text-black/70">{error}</div>
         </Card>

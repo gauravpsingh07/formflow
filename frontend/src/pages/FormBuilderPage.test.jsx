@@ -100,4 +100,61 @@ describe("FormBuilderPage", () => {
 
     await screen.findAllByText("Short answer");
   });
+
+  it("labels arrow-only reorder controls and reorders the selected field", async () => {
+    const fields = [
+      {
+        id: "field-1",
+        formId: "form-1",
+        type: "TEXT",
+        label: "Participant code",
+        required: true,
+        order: 1,
+        placeholder: "Type here...",
+        options: null,
+      },
+      {
+        id: "field-2",
+        formId: "form-1",
+        type: "DATE",
+        label: "Follow-up date",
+        required: false,
+        order: 2,
+        placeholder: null,
+        options: null,
+      },
+    ];
+    mocks.listFields.mockReset();
+    mocks.listFields.mockResolvedValue(fields);
+    mocks.reorderFields.mockResolvedValue([...fields].reverse());
+
+    render(
+      <MemoryRouter>
+        <FormBuilderPage />
+      </MemoryRouter>
+    );
+
+    const moveUp = await screen.findByRole("button", {
+      name: "Move Participant code up",
+    });
+    const moveDown = screen.getByRole("button", {
+      name: "Move Participant code down",
+    });
+
+    expect(moveUp.textContent).toContain("↑");
+    expect(moveDown.textContent).toContain("↓");
+
+    const keyEventAllowed = fireEvent.keyDown(moveDown, { key: " " });
+    expect(keyEventAllowed).toBe(true);
+    expect(mocks.reorderFields).not.toHaveBeenCalled();
+
+    fireEvent.click(moveDown);
+
+    await waitFor(() => {
+      expect(mocks.reorderFields).toHaveBeenCalledWith("form-1", [
+        "field-2",
+        "field-1",
+      ]);
+    });
+  });
 });

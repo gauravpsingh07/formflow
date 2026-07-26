@@ -19,10 +19,27 @@ function StatCard({ label, value, hint }) {
 
 function BarChart({ data }) {
   const max = Math.max(...data.map((point) => point.count), 1);
+  const total = data.reduce((sum, point) => sum + point.count, 0);
+  const peak = data.reduce(
+    (highest, point) => (point.count > highest.count ? point : highest),
+    data[0] ?? { date: "", count: 0 }
+  );
+  const summary = data.length
+    ? `${total} submissions across ${data.length} days. Highest daily count: ${peak.count} on ${peak.date}. Daily totals: ${data
+        .map((point) => `${point.date}: ${point.count}`)
+        .join(", ")}.`
+    : "No submission data is available for this period.";
 
   return (
-    <div className="mt-4">
-      <div className="grid grid-cols-7 gap-2 md:grid-cols-14">
+    <figure
+      className="mt-4"
+      aria-label="Submissions over time"
+      aria-describedby="submissions-chart-summary"
+    >
+      <div
+        className="grid grid-cols-7 gap-2 md:grid-cols-14"
+        aria-hidden="true"
+      >
         {data.map((point) => (
           <div key={point.date} className="flex flex-col items-center gap-2">
             <div className="flex h-40 w-full items-end rounded-2xl border border-black/10 bg-white px-1 py-2">
@@ -40,7 +57,10 @@ function BarChart({ data }) {
           </div>
         ))}
       </div>
-    </div>
+      <figcaption id="submissions-chart-summary" className="sr-only">
+        {summary}
+      </figcaption>
+    </figure>
   );
 }
 
@@ -129,7 +149,11 @@ export default function Analytics() {
       </div>
 
       {error ? (
-        <Card className="p-4 border-[2px] border-black bg-[#fff1f1]">
+        <Card
+          className="p-4 border-[2px] border-black bg-[#fff1f1]"
+          role="alert"
+          aria-atomic="true"
+        >
           <div className="font-bold">Something went wrong</div>
           <div className="mt-1 text-sm text-black/70">{error}</div>
         </Card>
@@ -204,7 +228,7 @@ export default function Analytics() {
               <div>
                 <div className="text-sm font-extrabold">Submissions over time</div>
                 <div className="text-xs text-black/60">
-                  {analytics.form.title} • {analytics.form.status}
+                  {analytics.form.title} / {analytics.form.status}
                 </div>
               </div>
               <Badge tone={analytics.form.status === "PUBLISHED" ? "lime" : "outline"}>
@@ -230,7 +254,7 @@ export default function Analytics() {
                     <div>
                       <div className="font-extrabold">{field.label}</div>
                       <div className="mt-1 text-xs text-black/60">
-                        {field.type} • {field.responseCount} responses •{" "}
+                        {field.type} / {field.responseCount} responses /{" "}
                         {field.completionRatePercent}% completion
                       </div>
                     </div>

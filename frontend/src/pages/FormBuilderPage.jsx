@@ -330,11 +330,11 @@ export default function FormBuilderPage() {
           <div className="text-3xl font-extrabold">Form Builder</div>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-black/60">
             <span className="font-bold text-black">{form?.title || "Loading..."}</span>
-            <span className="text-black/30">•</span>
+            <span className="text-black/30" aria-hidden="true">/</span>
             <Badge tone={form?.status === "PUBLISHED" ? "lime" : "outline"}>
               {form?.status || "DRAFT"}
             </Badge>
-            <span className="text-black/30">•</span>
+            <span className="text-black/30" aria-hidden="true">/</span>
             <span className="font-mono">{form?.slug || formId}</span>
           </div>
         </div>
@@ -360,7 +360,11 @@ export default function FormBuilderPage() {
       </div>
 
       {err && (
-        <Card className="p-4 border-[2px] border-black bg-[#fff1f1]">
+        <Card
+          className="p-4 border-[2px] border-black bg-[#fff1f1]"
+          role="alert"
+          aria-atomic="true"
+        >
           <div className="font-bold">Something went wrong</div>
           <div className="mt-1 text-sm text-black/70">{err}</div>
         </Card>
@@ -463,6 +467,7 @@ export default function FormBuilderPage() {
                           tabIndex={0}
                           onClick={() => setSelectedId(field.id)}
                           onKeyDown={(event) => {
+                            if (event.target !== event.currentTarget) return;
                             if (event.key === "Enter" || event.key === " ") {
                               event.preventDefault();
                               setSelectedId(field.id);
@@ -479,14 +484,15 @@ export default function FormBuilderPage() {
                             <div>
                               <div className="font-extrabold">{field.label}</div>
                               <div className="mt-1 text-xs text-black/60">
-                                {field.type} • order {field.order}
-                                {field.required ? " • required" : ""}
+                                {field.type} / order {field.order}
+                                {field.required ? " / required" : ""}
                               </div>
                             </div>
                             {active && (
                               <div className="flex gap-2">
                                 <button
                                   type="button"
+                                  aria-label={`Move ${field.label} up`}
                                   onClick={(event) => {
                                     event.stopPropagation();
                                     moveSelected(-1);
@@ -497,6 +503,7 @@ export default function FormBuilderPage() {
                                 </button>
                                 <button
                                   type="button"
+                                  aria-label={`Move ${field.label} down`}
                                   onClick={(event) => {
                                     event.stopPropagation();
                                     moveSelected(1);

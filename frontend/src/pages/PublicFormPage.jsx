@@ -6,8 +6,25 @@ import Input from "../components/ui/Input";
 import Textarea from "../components/ui/Textarea";
 import { getPublicForm, submitPublicForm } from "../lib/public.api";
 
+function FieldPrompt({ field }) {
+  return (
+    <>
+      {field.label}
+      {field.required ? (
+        <>
+          <span aria-hidden="true" className="text-red-500">
+            {" *"}
+          </span>
+          <span className="sr-only"> (required)</span>
+        </>
+      ) : null}
+    </>
+  );
+}
+
 function renderField(field, value, onChange) {
   const options = Array.isArray(field.options) ? field.options : [];
+  const inputId = `field-${field.id}`;
 
   if (["TEXT", "EMAIL", "NUMBER", "DATE"].includes(field.type)) {
     const typeMap = {
@@ -18,58 +35,93 @@ function renderField(field, value, onChange) {
     };
 
     return (
-      <Input
-        type={typeMap[field.type]}
-        value={value || ""}
-        placeholder={field.placeholder || ""}
-        onChange={(event) => onChange(field.id, event.target.value)}
-      />
+      <div className="block">
+        <label htmlFor={inputId} className="mb-2 block font-extrabold">
+          <FieldPrompt field={field} />
+        </label>
+        <Input
+          id={inputId}
+          type={typeMap[field.type]}
+          value={value || ""}
+          placeholder={field.placeholder || ""}
+          required={field.required}
+          onChange={(event) => onChange(field.id, event.target.value)}
+        />
+      </div>
     );
   }
 
   if (field.type === "TEXTAREA") {
     return (
-      <Textarea
-        rows={5}
-        value={value || ""}
-        placeholder={field.placeholder || ""}
-        onChange={(event) => onChange(field.id, event.target.value)}
-      />
+      <div className="block">
+        <label htmlFor={inputId} className="mb-2 block font-extrabold">
+          <FieldPrompt field={field} />
+        </label>
+        <Textarea
+          id={inputId}
+          rows={5}
+          value={value || ""}
+          placeholder={field.placeholder || ""}
+          required={field.required}
+          onChange={(event) => onChange(field.id, event.target.value)}
+        />
+      </div>
     );
   }
 
   if (field.type === "SELECT") {
     return (
-      <select
-        value={value || ""}
-        onChange={(event) => onChange(field.id, event.target.value)}
-        className="w-full rounded-full border border-black bg-white px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-black/20"
-      >
-        <option value="">Select one</option>
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
+      <div className="block">
+        <label htmlFor={inputId} className="mb-2 block font-extrabold">
+          <FieldPrompt field={field} />
+        </label>
+        <select
+          id={inputId}
+          value={value || ""}
+          required={field.required}
+          onChange={(event) => onChange(field.id, event.target.value)}
+          className="w-full rounded-full border border-black bg-white px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-black/20"
+        >
+          <option value="">Select one</option>
+          {options.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </select>
+      </div>
     );
   }
 
   if (field.type === "RADIO") {
     return (
-      <div className="space-y-2">
-        {options.map((option) => (
-          <label key={option} className="flex items-center gap-2 text-sm">
-            <input
-              type="radio"
-              name={field.id}
-              checked={value === option}
-              onChange={() => onChange(field.id, option)}
-            />
-            <span>{option}</span>
-          </label>
-        ))}
-      </div>
+      <fieldset className="m-0 min-w-0 border-0 p-0">
+        <legend className="mb-2 font-extrabold">
+          <FieldPrompt field={field} />
+        </legend>
+        <div className="space-y-2">
+          {options.map((option, index) => {
+            const optionId = `${inputId}-option-${index}`;
+            return (
+              <label
+                key={option}
+                htmlFor={optionId}
+                className="flex items-center gap-2 text-sm"
+              >
+                <input
+                  id={optionId}
+                  type="radio"
+                  name={inputId}
+                  checked={value === option}
+                  required={field.required}
+                  onChange={() => onChange(field.id, option)}
+                />
+                <span>{option}</span>
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
     );
   }
 
@@ -77,23 +129,39 @@ function renderField(field, value, onChange) {
     const values = Array.isArray(value) ? value : [];
 
     return (
-      <div className="space-y-2">
-        {options.map((option) => (
-          <label key={option} className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={values.includes(option)}
-              onChange={(event) => {
-                const next = event.target.checked
-                  ? [...values, option]
-                  : values.filter((item) => item !== option);
-                onChange(field.id, next);
-              }}
-            />
-            <span>{option}</span>
-          </label>
-        ))}
-      </div>
+      <fieldset
+        className="m-0 min-w-0 border-0 p-0"
+        aria-required={field.required}
+      >
+        <legend className="mb-2 font-extrabold">
+          <FieldPrompt field={field} />
+        </legend>
+        <div className="space-y-2">
+          {options.map((option, index) => {
+            const optionId = `${inputId}-option-${index}`;
+            return (
+              <label
+                key={option}
+                htmlFor={optionId}
+                className="flex items-center gap-2 text-sm"
+              >
+                <input
+                  id={optionId}
+                  type="checkbox"
+                  checked={values.includes(option)}
+                  onChange={(event) => {
+                    const next = event.target.checked
+                      ? [...values, option]
+                      : values.filter((item) => item !== option);
+                    onChange(field.id, next);
+                  }}
+                />
+                <span>{option}</span>
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
     );
   }
 
@@ -177,7 +245,11 @@ export default function PublicFormPage() {
   if (error && !form) {
     return (
       <div className="min-h-screen bg-[#f6f3eb] px-4 py-10">
-        <Card className="mx-auto max-w-2xl p-6">
+        <Card
+          className="mx-auto max-w-2xl p-6"
+          role="alert"
+          aria-atomic="true"
+        >
           <div className="text-xl font-extrabold">Form unavailable</div>
           <div className="mt-2 text-sm text-black/60">{error}</div>
         </Card>
@@ -213,22 +285,27 @@ export default function PublicFormPage() {
         </Card>
 
         {error ? (
-          <Card className="p-4 border-[2px] border-black bg-[#fff1f1]">
+          <Card
+            id="submission-error"
+            className="p-4 border-[2px] border-black bg-[#fff1f1]"
+            role="alert"
+            aria-atomic="true"
+          >
             <div className="font-bold">Submission error</div>
             <div className="mt-1 text-sm text-black/70">{error}</div>
           </Card>
         ) : null}
 
         <Card className="p-8">
-          <form className="space-y-6" onSubmit={handleSubmit}>
+          <form
+            className="space-y-6"
+            onSubmit={handleSubmit}
+            aria-describedby={error ? "submission-error" : undefined}
+          >
             {sortedFields.map((field) => (
-              <label key={field.id} className="block">
-                <div className="mb-2 font-extrabold">
-                  {field.label}
-                  {field.required ? <span className="text-red-500"> *</span> : null}
-                </div>
+              <div key={field.id}>
                 {renderField(field, answers[field.id], handleChange)}
-              </label>
+              </div>
             ))}
 
             <div className="pt-2">

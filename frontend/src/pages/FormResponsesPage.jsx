@@ -26,7 +26,7 @@ function formatPreview(detail) {
       const value = String(answer.value ?? "");
       return `${label}: ${value.length > 30 ? `${value.slice(0, 30)}...` : value}`;
     })
-    .join(" • ");
+    .join(" / ");
 }
 
 export default function FormResponsesPage() {
@@ -133,7 +133,11 @@ export default function FormResponsesPage() {
       </div>
 
       {error ? (
-        <Card className="p-4 border-[2px] border-black bg-[#fff1f1]">
+        <Card
+          className="p-4 border-[2px] border-black bg-[#fff1f1]"
+          role="alert"
+          aria-atomic="true"
+        >
           <div className="font-bold">Something went wrong</div>
           <div className="mt-1 text-sm text-black/70">{error}</div>
         </Card>

@@ -99,7 +99,11 @@ export async function apiFetch<T = any>(
   return data as T;
 }
 
-export async function apiDownload(path: string, filename: string) {
+export async function apiDownload(
+  path: string,
+  filename: string,
+  allowRefresh = true
+) {
   const token = getAccessToken();
 
   const res = await fetch(`${BASE_URL}${path}`, {
@@ -107,6 +111,14 @@ export async function apiDownload(path: string, filename: string) {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
   });
+
+  // Match apiFetch: refresh an expired access token once, then retry once.
+  if (res.status === 401 && allowRefresh && getRefreshToken()) {
+    const refreshed = await tryRefresh();
+    if (refreshed) {
+      return apiDownload(path, filename, false);
+    }
+  }
 
   if (!res.ok) {
     const text = await res.text();

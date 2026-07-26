@@ -3,58 +3,92 @@ services:
     image: postgres:16
     container_name: formflow_postgres
     environment:
-      POSTGRES_USER: formflow
-      POSTGRES_PASSWORD: formflow
-      POSTGRES_DB: formflow
+      POSTGRES_USER: ${POSTGRES_USER:-formflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-formflow}
+      POSTGRES_DB: ${POSTGRES_DB:-formflow}
     ports:
       - "5432:5432"
     volumes:
       - formflow_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U formflow -d formflow"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 20
+      start_period: 5s
 
   redis:
     image: redis:7
     container_name: formflow_redis
     ports:
       - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
 
   backend:
     build:
       context: ./backend
     container_name: formflow_backend
     environment:
-      DATABASE_URL: postgresql://formflow:formflow@postgres:5432/formflow?schema=public
-      REDIS_URL: redis://redis:6379
-      # Redis is available in this stack; flip to "true" to exercise the queue.
-      WEBHOOK_QUEUE_ENABLED: "false"
-      JWT_ACCESS_SECRET: local-dev-jwt-secret-change-me
-      JWT_ACCESS_TTL_SECONDS: "900"
-      JWT_REFRESH_SECRET: local-dev-refresh-secret-change-me
-      JWT_REFRESH_TTL_SECONDS: "2592000"
-      INTERNAL_JOB_SECRET: local-dev-job-secret-change-me
+      DATABASE_URL: ${DATABASE_URL:-postgresql://formflow:formflow@postgres:5432/formflow?schema=public}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      WEBHOOK_QUEUE_ENABLED: ${WEBHOOK_QUEUE_ENABLED:-false}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-local-dev-jwt-secret-change-me}
+      JWT_ACCESS_TTL_SECONDS: ${JWT_ACCESS_TTL_SECONDS:-900}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-local-dev-refresh-secret-change-me}
+      JWT_REFRESH_TTL_SECONDS: ${JWT_REFRESH_TTL_SECONDS:-2592000}
+      INTERNAL_JOB_SECRET: ${INTERNAL_JOB_SECRET:-local-dev-job-secret-change-me}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
+      PORT: "3000"
     ports:
       - "3000:3000"
     depends_on:
       postgres:
         condition: service_healthy
       redis:
-        condition: service_started
-    command: sh -c "npm run migrate && npm run start:prod"
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
 
   frontend:
     build:
       context: ./frontend
     container_name: formflow_frontend
     environment:
-      VITE_API_URL: http://localhost:3000
+      # This value is used by the browser, so it must be host-accessible rather
+      # than the Docker-only hostname http://backend:3000.
+      VITE_API_URL: ${VITE_API_URL:-http://localhost:3000}
     ports:
       - "5173:5173"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:5173').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
 
 volumes:
   formflow_pgdata:

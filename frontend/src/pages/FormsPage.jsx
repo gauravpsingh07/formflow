@@ -154,7 +154,11 @@ export default function FormsPage() {
 
       {/* Error */}
       {err && (
-        <Card className="p-4 border-[2px] border-black bg-[#fff1f1]">
+        <Card
+          className="p-4 border-[2px] border-black bg-[#fff1f1]"
+          role="alert"
+          aria-atomic="true"
+        >
           <div className="font-bold">Something went wrong</div>
           <div className="text-sm text-black/70 mt-1">{err}</div>
         </Card>
